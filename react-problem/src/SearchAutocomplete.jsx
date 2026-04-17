@@ -23,18 +23,37 @@ export default function SearchAutocomplete({ fetchSuggestions }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // =========================================================
-  // TODO: Implement the debounced, race-safe fetching logic.
-  //
-  // You may add useEffect, useRef, or any other hooks you need.
-  // Everything must live between these two markers.
-  // =========================================================
+  useEffect(() => {
+    if (!query) {
+      setSuggestions([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
 
-  // Your implementation here
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const results = await fetchSuggestions(query);
+        if (!cancelled) {
+          setSuggestions(results);
+          setLoading(false);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message);
+          setLoading(false);
+        }
+      }
+    }, 300);
 
-  // =========================================================
-  // END OF AREA TO IMPLEMENT
-  // =========================================================
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, fetchSuggestions]);
 
   return (
     <div className="autocomplete">

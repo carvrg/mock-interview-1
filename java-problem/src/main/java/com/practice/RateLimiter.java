@@ -38,15 +38,19 @@ public class RateLimiter {
         this.requestsByClient = new HashMap<>();
     }
 
-    /**
-     * TODO: Implement this method.
-     *
-     * Returns true if the request is allowed (and records it),
-     * false if the client has exceeded the limit.
-     */
-    public boolean allowRequest(String clientId) {
-        // Your implementation here
-        throw new UnsupportedOperationException("Not implemented yet");
+    public synchronized boolean allowRequest(String clientId) {
+        long now = Instant.now().toEpochMilli();
+        long cutoff = now - windowMillis;
+        Deque<Long> ts = requestsByClient.computeIfAbsent(clientId, k -> new LinkedList<>());
+
+        // Evict timestamps outside the window (prevents memory leak)
+        while (!ts.isEmpty() && ts.peekFirst() <= cutoff) {
+            ts.pollFirst();
+        }
+
+        if (ts.size() >= maxRequests) return false;
+        ts.offerLast(now);
+        return true;
     }
 
     // Helper for tests - returns how many requests this client has made

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import SearchAutocomplete from './SearchAutocomplete';
 
 // Simulated API. Includes artificial delays that vary by query length
@@ -13,8 +13,17 @@ const fakeDatabase = [
   'tangerine', 'watermelon',
 ];
 
-function makeFetcher({ failRate = 0 } = {}) {
-  return (query) => {
+export default function App() {
+  const [failRate, setFailRate] = useState(0);
+  const [callLog, setCallLog] = useState([]);
+
+  // useCallback keeps the fetcher reference stable across renders.
+  // Without this, every render creates a new function, which would cause
+  // the child effect to re-run infinitely if it depends on fetchSuggestions.
+  const fetcher = useCallback((query) => {
+    const t = new Date().toLocaleTimeString();
+    setCallLog((prev) => [`[${t}] fetch("${query}")`, ...prev].slice(0, 15));
+
     // Shorter queries are slower -> exposes race conditions.
     const delay = Math.max(50, 800 - query.length * 150);
     return new Promise((resolve, reject) => {
@@ -27,18 +36,7 @@ function makeFetcher({ failRate = 0 } = {}) {
         resolve(fakeDatabase.filter((x) => x.includes(q)).slice(0, 8));
       }, delay);
     });
-  };
-}
-
-export default function App() {
-  const [failRate, setFailRate] = useState(0);
-  const [callLog, setCallLog] = useState([]);
-
-  const fetcher = (query) => {
-    const t = new Date().toLocaleTimeString();
-    setCallLog((prev) => [`[${t}] fetch("${query}")`, ...prev].slice(0, 15));
-    return makeFetcher({ failRate })(query);
-  };
+  }, [failRate]);
 
   return (
     <div style={{ fontFamily: 'system-ui', padding: 24, maxWidth: 600 }}>
